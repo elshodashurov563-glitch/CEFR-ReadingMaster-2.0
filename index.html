@@ -2,89 +2,140 @@
 <html lang="uz">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CEFR ReadingMaster</title>
 <style>
-body{font-family:Arial;background:#101827;color:white;margin:0;padding:20px}
-h1{text-align:center;color:#38bdf8}
-.card{background:#1e293b;padding:20px;margin:15px 0;border-radius:15px}
-button{background:#0284c7;color:white;border:0;padding:13px 18px;border-radius:9px;margin:5px;font-size:16px}
-button:disabled{opacity:.5}
-#timer{font-size:25px;color:#facc15}
-#question{font-size:20px}
-.option{display:block;width:100%;text-align:left;background:#334155}
+*{box-sizing:border-box}
+body{margin:0;background:#0b1428;color:white;font-family:Arial}
+.sidebar{background:#111e38;padding:20px}
+.logo{font-size:23px;font-weight:bold;color:#38bdf8}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+nav button{background:#263956;color:white;border:0;padding:12px;border-radius:9px}
+main{padding:20px;max-width:1100px;margin:auto}
+h1{color:#38bdf8}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.card{background:#172640;padding:18px;border-radius:13px}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+button{cursor:pointer}
+.level{background:#263956;color:white;padding:20px;border:1px solid #405879;border-radius:12px}
+.level b{font-size:22px}
+.hidden{display:none}
+.test{background:#263956;color:white;padding:13px;border:0;border-radius:8px;margin:5px}
 </style>
 </head>
 <body>
-<h1>CEFR ReadingMaster</h1>
-<div class="card" id="home">
-<h2>Darajani tanlang</h2>
-<div id="levels"></div>
+
+<div class="sidebar">
+<div class="logo">CEFR ReadingMaster</div>
+<nav>
+<button onclick="page('dashboard')">Dashboard</button>
+<button onclick="page('tests')">Reading testlar</button>
+<button onclick="page('results')">Natijalar</button>
+<button onclick="page('timer')">Test vaqti</button>
+<button onclick="page('profile')">Profil</button>
+</nav>
 </div>
-<div class="card" id="tests" hidden>
-<h2 id="levelTitle"></h2>
+
+<main>
+<section id="dashboard">
+<h1>Dashboard</h1>
+<p>Xush kelibsiz!</p>
+<div class="cards">
+<div class="card"><h3>📚 Testlar</h3><h2>300</h2></div>
+<div class="card"><h3>✍️ Yechilgan</h3><h2 id="done">0</h2></div>
+<div class="card"><h3>🎯 Natija</h3><h2 id="average">0%</h2></div>
+<div class="card"><h3>⏱ Vaqt</h3><h2 id="time">10 soniya</h2></div>
+</div>
+<h2>CEFR darajalari</h2>
+<div class="levels" id="levelHome"></div>
+</section>
+
+<section id="tests" class="hidden">
+<h1>Reading testlar</h1>
+<div class="levels" id="levelTests"></div>
 <div id="testList"></div>
-<button onclick="goHome()">Orqaga</button>
-</div>
-<div class="card" id="quiz" hidden>
-<h2 id="testTitle"></h2>
-<p id="timer">10</p>
-<p id="progress"></p>
-<div id="question"></div>
-<div id="options"></div>
-<p id="passage">Read the text and choose the correct answer.</p>
-</div>
+</section>
+
+<section id="results" class="hidden">
+<h1>Natijalar va statistika</h1>
+<div id="resultList">Hali natijalar yo‘q.</div>
+</section>
+
+<section id="timer" class="hidden">
+<h1>Test vaqti</h1>
+<p>Har bir savol uchun sekund:</p>
+<input id="seconds" type="number" min="5" max="120" value="10">
+<button onclick="saveTime()">Saqlash</button>
+</section>
+
+<section id="profile" class="hidden">
+<h1>Profil</h1>
+<input id="username" placeholder="Ismingiz">
+<button onclick="saveName()">Saqlash</button>
+<p id="profileName"></p>
+</section>
+</main>
+
 <script>
 const levels=["A1","A2","B1","B2","C1","C2"];
-let level="",number=1,index=0,score=0,time=10,clock;
-const questions=[
-{q:"What is the opposite of 'big'?",a:["Small","Tall","Long","Wide"],c:0},
-{q:"She ___ a student.",a:["am","is","are","be"],c:1},
-{q:"Choose the correct plural of 'book'.",a:["Bookes","Books","Bookies","Book"],c:1},
-{q:"I ___ football every day.",a:["plays","playing","play","played"],c:2},
-{q:"What is the meaning of 'happy'?",a:["Sad","Angry","Glad","Tired"],c:2}
-];
-while(questions.length<50){
-let n=questions.length+1;
-questions.push({q:"Choose the correct answer. Question "+n,a:["Option A","Option B","Option C","Option D"],c:0});
+let history=JSON.parse(localStorage.getItem("history")||"[]");
+let seconds=Number(localStorage.getItem("seconds")||10);
+
+function page(id){
+document.querySelectorAll("main section").forEach(x=>x.classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
 }
-function showLevels(){
-levels.forEach(l=>{let b=document.createElement("button");b.textContent=l;b.onclick=()=>showTests(l);document.getElementById("levels").appendChild(b)});
+
+function makeLevels(id){
+let el=document.getElementById(id);
+levels.forEach(l=>{
+let b=document.createElement("button");
+b.className="level";
+b.innerHTML="<b>"+l+"</b><br>50 ta test";
+b.onclick=()=>showTests(l);
+el.appendChild(b);
+});
 }
-function showTests(l){
-level=l;document.getElementById("home").hidden=true;document.getElementById("tests").hidden=false;
-document.getElementById("levelTitle").textContent=level+" darajasi";
-let el=document.getElementById("testList");el.innerHTML="";
-for(let i=1;i<=50;i++){let b=document.createElement("button");b.textContent="Test "+i;b.onclick=()=>startTest(i);el.appendChild(b)}
+
+function showTests(level){
+page("tests");
+let el=document.getElementById("testList");
+el.innerHTML="<h2>"+level+" testlari</h2>";
+for(let i=1;i<=50;i++){
+let b=document.createElement("button");
+b.className="test";
+b.textContent="Test "+i;
+b.onclick=()=>alert("Bu test uchun savollar tayyorlanmoqda.");
+el.appendChild(b);
 }
-function goHome(){document.getElementById("tests").hidden=true;document.getElementById("home").hidden=false}
-function startTest(n){
-number=n;index=0;score=0;
-document.getElementById("tests").hidden=true;document.getElementById("quiz").hidden=false;
-document.getElementById("testTitle").textContent=level+" | Test "+number;
-showQuestion();
 }
-function showQuestion(){
-clearInterval(clock);time=10;
-document.getElementById("timer").textContent=time;
-document.getElementById("progress").textContent="Savol "+(index+1)+" / 50";
-let q=questions[index];document.getElementById("question").textContent=q.q;
-let el=document.getElementById("options");el.innerHTML="";
-q.a.forEach((a,i)=>{let b=document.createElement("button");b.className="option";b.textContent=a;b.onclick=()=>answer(i);el.appendChild(b)});
-clock=setInterval(()=>{time--;document.getElementById("timer").textContent=time;if(time<=0)answer(-1)},1000);
+
+function saveTime(){
+let n=Number(document.getElementById("seconds").value);
+if(n<5||n>120||!Number.isInteger(n)){alert("5–120 sekund kiriting");return;}
+seconds=n;
+localStorage.setItem("seconds",n);
+document.getElementById("time").textContent=n+" soniya";
+alert("Vaqt saqlandi!");
 }
-function answer(choice){
-clearInterval(clock);
-if(choice===questions[index].c)score++;
-index++;
-if(index>=50){finish()}else{showQuestion()}
+
+function saveName(){
+let n=document.getElementById("username").value.trim();
+localStorage.setItem("username",n);
+document.getElementById("profileName").textContent="Salom, "+n;
 }
-function finish(){
-document.getElementById("quiz").hidden=true;
-document.getElementById("tests").hidden=false;
-document.getElementById("testList").innerHTML="<h2>Test tugadi!</h2><p>Natija: "+score+" / 50</p><button onclick='startTest(number)'>Qayta ishlash</button>";
+
+function updateStats(){
+document.getElementById("done").textContent=history.length;
+let avg=history.length?Math.round(history.reduce((s,x)=>s+x,0)/history.length):0;
+document.getElementById("average").textContent=avg+"%";
+document.getElementById("time").textContent=seconds+" soniya";
+document.getElementById("resultList").textContent=history.length?history.map((x,i)=>"Test "+(i+1)+": "+x+"%").join(" | "):"Hali natijalar yo‘q.";
 }
-showLevels();
+
+makeLevels("levelHome");
+makeLevels("levelTests");
+updateStats();
 </script>
 </body>
 </html>
